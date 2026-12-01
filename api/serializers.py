@@ -17,6 +17,7 @@ Las validaciones reutilizan las mismas reglas de los formularios web de la
 Evaluación 3 (RUT chileno con dígito verificador, largos mínimos, que el
 funcionario pertenezca a la delegación de la solicitud, etc.).
 """
+import re
 from typing import Optional
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -79,6 +80,22 @@ class DelegacionSerializer(serializers.ModelSerializer):
                   'email', 'territorio', 'enfoque']
         read_only_fields = ['slug']
 
+    def validate_nombre(self, valor):
+        nombre = limpiar_texto(valor)
+        if len(nombre) < 3:
+            raise serializers.ValidationError('El nombre debe tener al menos 3 caracteres.')
+        return nombre
+
+    def validate_telefono(self, valor):
+        telefono = limpiar_texto(valor)
+        digitos = telefono.replace(' ', '').lstrip('+')
+        if not re.fullmatch(r'\+?[0-9][0-9 ]*', telefono) or not 7 <= len(digitos) <= 15:
+            raise serializers.ValidationError('Ingresa un teléfono válido con números, espacios y "+" opcional.')
+        return telefono
+
+    def validate_email(self, valor):
+        return valor.strip().lower()
+
 
 class CargoResumenSerializer(serializers.ModelSerializer):
     class Meta:
@@ -90,6 +107,12 @@ class CategoriaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categoria
         fields = ['id', 'nombre', 'descripcion']
+
+    def validate_nombre(self, valor):
+        nombre = limpiar_texto(valor)
+        if len(nombre) < 3:
+            raise serializers.ValidationError('El nombre debe tener al menos 3 caracteres.')
+        return nombre
 
 
 class ActividadSerializer(serializers.ModelSerializer):
@@ -113,11 +136,22 @@ class ActividadSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Ya existe una actividad con ese código.')
         return codigo
 
+    def validate_descripcion(self, valor):
+        descripcion = limpiar_texto(valor)
+        if len(descripcion) < 10:
+            raise serializers.ValidationError('La descripción debe tener al menos 10 caracteres.')
+        return descripcion
+
     def get_foto_evidencia(self, actividad) -> Optional[str]:
         if not actividad.foto_evidencia:
             return None
         request = self.context.get('request')
         return request.build_absolute_uri(actividad.foto_evidencia.url) if request else actividad.foto_evidencia.url
+
+
+class ActividadPublicaSerializer(ActividadSerializer):
+    class Meta(ActividadSerializer.Meta):
+        extra_kwargs = {**ActividadSerializer.Meta.extra_kwargs, 'funcionario': {'write_only': True}}
 
 
 # ---------------------------------------------------------------------------

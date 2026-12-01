@@ -1,4 +1,5 @@
 """Endpoints de Elías para Delegaciones, Categorías y Registrar actividad."""
+from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from drf_spectacular.utils import OpenApiExample, OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import viewsets
@@ -10,7 +11,7 @@ from gestion.models import Actividad, Categoria
 from . import esquema as ej
 from .errores import Conflicto
 from .permisos import PermisosPorPerfil
-from .serializers import (ActividadSerializer, CategoriaSerializer, DelegacionResumenSerializer,
+from .serializers import (ActividadPublicaSerializer, ActividadSerializer, CategoriaSerializer, DelegacionResumenSerializer,
                           DelegacionSerializer)
 from .views import MixinSerializerPorPerfil, PARAM_BUSQUEDA, PARAM_DELEGACION
 
@@ -67,9 +68,24 @@ ACTIVIDAD_RESPUESTA = OpenApiExample(
            'descripcion': 'Jornada comunitaria de limpieza del sector.',
            'funcionario': 'Equipo municipal', 'estado': 'Pendiente', 'foto_evidencia': None},
 )
+ACTIVIDAD_RESPUESTA_PUBLICA = OpenApiExample(
+    'Actividad para otros perfiles (sin funcionario)',
+    response_only=True,
+    value={'id': 1, 'codigo': 'ACT-001', 'fecha': '2026-12-01',
+           'delegacion': 1, 'delegacion_nombre': 'Centro', 'categoria': 1,
+           'categoria_nombre': 'Social',
+           'descripcion': 'Jornada comunitaria de limpieza del sector.',
+           'estado': 'Pendiente', 'foto_evidencia': None},
+)
 ACTIVIDAD_LISTA = OpenApiExample(
     'Lista de actividades', response_only=True,
     value={'count': 1, 'next': None, 'previous': None, 'results': [ACTIVIDAD_RESPUESTA.value]},
+)
+ACTIVIDAD_LISTA_PUBLICA = OpenApiExample(
+    'Lista de actividades para otros perfiles',
+    response_only=True,
+    value={'count': 1, 'next': None, 'previous': None,
+           'results': [ACTIVIDAD_RESPUESTA_PUBLICA.value]},
 )
 
 
@@ -150,35 +166,65 @@ class CategoriaViewSet(viewsets.ModelViewSet):
         PARAM_BUSQUEDA, PARAM_DELEGACION,
         OpenApiParameter('categoria', int, description='Filtra por ID de categoría.'),
         OpenApiParameter('estado', str, enum=Actividad.Estado.values)],
-        examples=[ACTIVIDAD_LISTA],
+        examples=[ACTIVIDAD_LISTA, ACTIVIDAD_LISTA_PUBLICA],
         responses={200: ActividadSerializer(many=True), **ej.errores(401, 403)}),
     retrieve=extend_schema(summary='Ver una actividad',
-                           examples=[ACTIVIDAD_RESPUESTA],
+                           examples=[ACTIVIDAD_RESPUESTA, ACTIVIDAD_RESPUESTA_PUBLICA],
                            responses={200: ActividadSerializer, **ej.errores(401, 403, 404)}),
     create=extend_schema(
         summary='Registrar actividad',
-        description='Relaciona una delegación y una categoría. El código se normaliza a mayúsculas.',
-        examples=[ACTIVIDAD_ENTRADA, ACTIVIDAD_RESPUESTA],
+        description='Relaciona una delegación y una categoría. El código se normaliza a mayúsculas y la '
+                    'descripción debe tener al menos 10 caracteres. Otros perfiles no reciben el campo funcionario.',
+        examples=[ACTIVIDAD_ENTRADA, ACTIVIDAD_RESPUESTA, ACTIVIDAD_RESPUESTA_PUBLICA],
         responses={201: ActividadSerializer, **ej.errores(400, 401, 403)}),
-    update=extend_schema(summary='Modificar actividad', examples=[ACTIVIDAD_ENTRADA],
-                         responses={200: ActividadSerializer, **ej.errores(400, 401, 403, 404)}),
+    update=extend_schema(summary='Modificar actividad',
+                         description='Las actividades en estado Realizado no se pueden modificar.',
+                         examples=[ACTIVIDAD_ENTRADA],
+                         responses={200: ActividadSerializer, **ej.errores(400, 401, 403, 404, 409)}),
     partial_update=extend_schema(summary='Modificar algunos campos de una actividad',
+                                 description='Las actividades en estado Realizado no se pueden modificar.',
                                  examples=[ACTIVIDAD_ENTRADA],
-                                 responses={200: ActividadSerializer, **ej.errores(400, 401, 403, 404)}),
+                                 responses={200: ActividadSerializer, **ej.errores(400, 401, 403, 404, 409)}),
     destroy=extend_schema(summary='Eliminar actividad',
+                          description='Las actividades en estado Realizado no se pueden eliminar.',
                           responses={204: OpenApiResponse(description='Eliminada.'),
-                                     **ej.errores(401, 403, 404)}),
+                                     **ej.errores(401, 403, 404, 409)}),
 )
-class ActividadViewSet(viewsets.ModelViewSet):
+class ActividadViewSet(MixinSerializerPorPerfil, viewsets.ModelViewSet):
     """Transacción Registrar actividad: relaciona delegación y categoría."""
     queryset = Actividad.objects.select_related('delegacion', 'categoria').order_by('-fecha', 'codigo')
-    serializer_class = ActividadSerializer
+    serializer_admin = ActividadSerializer
+    serializer_publico = ActividadPublicaSerializer
     permission_classes = [IsAuthenticated, PermisosPorPerfil]
     search_fields = ('codigo', 'descripcion', 'delegacion__nombre', 'categoria__nombre')
     ordering_fields = ('fecha', 'codigo', 'estado')
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        if getattr(self, 'action', None) in ('update', 'partial_update', 'destroy'):
+            queryset = queryset.select_for_update()
+        return queryset
+
+    def perform_update(self, serializer):
+        if serializer.instance.estado == Actividad.Estado.REALIZADO:
+            raise Conflicto('No se puede modificar una actividad que ya está realizada.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.estado == Actividad.Estado.REALIZADO:
+            raise Conflicto('No se puede eliminar una actividad que ya está realizada.')
+        instance.delete()
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
+
+    def filter_queryset(self, queryset):
+        queryset = super().filter_queryset(queryset)
         parametros = self.request.query_params
         if parametros.get('estado') in Actividad.Estado.values:
             queryset = queryset.filter(estado=parametros['estado'])

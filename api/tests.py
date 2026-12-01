@@ -17,7 +17,11 @@ class APIEliasTests(TestCase):
             content_type__app_label='delegaciones',
             codename='view_delegacion',
         )
-        grupo.permissions.add(permiso)
+        permiso_actividad = Permission.objects.get(
+            content_type__app_label='gestion',
+            codename='view_actividad',
+        )
+        grupo.permissions.add(permiso, permiso_actividad)
         self.lectora.groups.add(grupo)
         self.delegacion = Delegacion.objects.create(
             nombre='Centro',
@@ -119,6 +123,72 @@ class APIEliasTests(TestCase):
         respuesta = self.client.post('/api/v1/actividades/', datos, format='json')
         self.assertEqual(respuesta.status_code, 400)
         self.assertIn('codigo', respuesta.data['detalles'])
+
+    def test_validaciones_de_delegacion_categoria_y_actividad(self):
+        self.autenticar(self.admin)
+        delegacion = {
+            'nombre': 'N',
+            'encargado': 'Encargado Norte',
+            'direccion': 'Avenida Norte 456',
+            'telefono': '+56 9 8765 4321',
+            'email': 'norte@example.com',
+            'territorio': 'Sector Norte',
+            'enfoque': 'Atención territorial.',
+        }
+        respuesta = self.client.post('/api/v1/delegaciones/', delegacion, format='json')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('nombre', respuesta.data['detalles'])
+
+        delegacion['nombre'] = 'Norte'
+        delegacion['telefono'] = 'teléfono inválido'
+        respuesta = self.client.post('/api/v1/delegaciones/', delegacion, format='json')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('telefono', respuesta.data['detalles'])
+
+        delegacion['telefono'] = '+56 9 8765 4321'
+        delegacion['email'] = 'NORTE@EXAMPLE.COM'
+        respuesta = self.client.post('/api/v1/delegaciones/', delegacion, format='json')
+        self.assertEqual(respuesta.status_code, 201)
+        self.assertEqual(respuesta.data['email'], 'norte@example.com')
+
+        respuesta = self.client.post('/api/v1/categorias/', {'nombre': 'A'}, format='json')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('nombre', respuesta.data['detalles'])
+
+        respuesta = self.client.post('/api/v1/actividades/', {
+            'codigo': 'ACT-CORTA',
+            'fecha': '2026-12-01',
+            'delegacion': self.delegacion.pk,
+            'categoria': self.categoria.pk,
+            'descripcion': 'x',
+            'funcionario': 'Equipo municipal',
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('descripcion', respuesta.data['detalles'])
+
+    def test_actividad_realizada_no_se_puede_modificar_ni_eliminar(self):
+        self.autenticar(self.admin)
+        actividad = self.crear_actividad('REALIZADA-001', self.categoria)
+        actividad.estado = Actividad.Estado.REALIZADO
+        actividad.save(update_fields=['estado'])
+
+        respuesta = self.client.patch(
+            f'/api/v1/actividades/{actividad.pk}/',
+            {'descripcion': 'Intento cambiar la descripción.'},
+            format='json',
+        )
+        self.assertEqual(respuesta.status_code, 409)
+        respuesta = self.client.delete(f'/api/v1/actividades/{actividad.pk}/')
+        self.assertEqual(respuesta.status_code, 409)
+        self.assertTrue(Actividad.objects.filter(pk=actividad.pk).exists())
+
+    def test_funcionario_de_actividad_no_se_expone_a_otros_perfiles(self):
+        actividad = self.crear_actividad('PRIVADA-001', self.categoria)
+        self.autenticar(self.lectora)
+
+        respuesta = self.client.get(f'/api/v1/actividades/{actividad.pk}/')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn('funcionario', respuesta.data)
 
     def crear_actividad(self, codigo, categoria):
         return Actividad.objects.create(
