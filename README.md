@@ -1,4 +1,4 @@
-# SGR La Serena — Evaluación Sumativa 3 (Programación Back End)
+# SGR La Serena — Evaluaciones Sumativas 3 y 4 (Programación Back End)
 
 Continuación del proyecto "Sistema de Gestión de Resultados (SGR)" de las
 delegaciones de la Municipalidad de La Serena. Sobre la base de la
@@ -15,6 +15,43 @@ agregan 2 mantenedores y 1 transacción, por lo que el sistema incluye
 Funcionarios parten del avance de Ignacio (gestionCargosApp y
 registroActividadesApp), integrados aquí con CRUD real y permisos por
 perfil.
+
+## Evaluación 4: API RESTful con JWT y Swagger
+
+El sistema expone sus procesos mediante una **API RESTful** (Django REST
+Framework) para que aplicaciones externas y móviles puedan consumirlos. La
+aplicación web de la Evaluación 3 sigue funcionando igual.
+
+| Ruta | Qué es |
+|---|---|
+| `/api/` | Índice público de la API |
+| `/api/docs/` | **Swagger UI** (documentación interactiva, botón *Authorize*) |
+| `/api/schema/` | Esquema OpenAPI 3 |
+| `POST /api/token/` | Login: entrega `access` (15 min) y `refresh` (24 h) |
+| `POST /api/token/refresh/` | Renueva el access (rota el refresh y deja el anterior en lista negra) |
+| `POST /api/token/verify/` | Verifica un token |
+| `POST /api/token/logout/` | Invalida el refresh token |
+| `/api/v1/funcionarios/` | **Mantenedor 1** — GET, POST, PUT, PATCH, DELETE |
+| `/api/v1/vecinos/` | **Mantenedor 2** — GET, POST, PUT, PATCH, DELETE |
+| `/api/v1/solicitudes/` | **Transacción** (Vecino + Delegación + Funcionario) — GET, POST, PUT, PATCH, DELETE y `POST {id}/cerrar/` |
+| `/api/v1/perfil/` | Usuario del token, su perfil y nivel de acceso |
+| `/api/v1/delegaciones/`, `/api/v1/cargos/` | Catálogos de solo lectura |
+
+**Seguridad:**
+
+- Todos los endpoints de `/api/v1/` exigen JWT (`Authorization: Bearer <access>`); sin token → **401**.
+- Cada método exige el permiso Django del perfil (los mismos grupos de la Eval 3); sin permiso → **403**.
+- **Datos sensibles:** el perfil *Administrador* ve todos los campos; *Supervisor* y *Administrativo*
+  (perfil Usuario) no ven RUT, correo, teléfono ni dirección (serializers diferenciados, campos `write_only`).
+  Tampoco pueden buscar por esos campos.
+- Login limitado a 5 intentos por minuto (**429**); errores siempre en JSON con el mismo formato
+  (`error`, `codigo`, `mensaje`, `detalles`); los errores 500 no exponen detalles internos.
+- Reglas del negocio: no se elimina un funcionario o vecino con solicitudes (**409**); una solicitud cerrada
+  no se modifica ni se elimina (**409**).
+
+Código en la app `api/` (`serializers.py`, `views.py`, `permisos.py`, `roles.py`, `errores.py`, `esquema.py`).
+Al actualizar el proyecto: `pip install -r requirements.txt`, `python manage.py migrate` y
+`python manage.py crear_grupos` (agrega el permiso de eliminar solicitudes al Administrador).
 
 ## Qué cambió respecto a la Evaluación 2
 

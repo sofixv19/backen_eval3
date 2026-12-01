@@ -37,7 +37,9 @@ PERMISOS_POR_GRUPO = {
         # 3 transacciones
         ('gestion', 'actividad', ['add', 'change', 'delete', 'view']),
         ('gestion', 'seguimientoactividad', ['add', 'view']),
-        ('atencion', 'solicitudvecinal', ['add', 'change', 'view']),
+        # 'delete' se agregó en la Evaluación 4: la API permite al Administrador
+        # eliminar solicitudes abiertas registradas por error.
+        ('atencion', 'solicitudvecinal', ['add', 'change', 'delete', 'view']),
         # Gestión de usuarios
         ('auth', 'user', ['add', 'change', 'view']),
     ],

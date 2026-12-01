@@ -48,6 +48,12 @@ INSTALLED_APPS = [
     'cargos',
     'funcionarios',
     'atencion',
+    # Evaluación 4: API RESTful
+    'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
+    'drf_spectacular',
+    'drf_spectacular_sidecar',  # archivos de Swagger UI locales (sin depender de un CDN)
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -144,6 +150,108 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER)
+
+
+# ---------------------------------------------------------------------------
+# Evaluación 4: API RESTful (Django REST Framework + JWT + Swagger)
+# ---------------------------------------------------------------------------
+from datetime import timedelta  # noqa: E402
+
+REST_FRAMEWORK = {
+    # La API se autentica SOLO con JWT (no con la sesión de la web): así
+    # cualquier sistema externo o app móvil la puede consumir, y no depende
+    # de cookies ni de CSRF.
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+    # Por defecto TODO endpoint exige estar autenticado; los públicos
+    # (índice, login, Swagger) lo indican explícitamente.
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    # Respuestas y peticiones siempre en JSON.
+    'DEFAULT_RENDERER_CLASSES': ('rest_framework.renderers.JSONRenderer',),
+    'DEFAULT_PARSER_CLASSES': ('rest_framework.parsers.JSONParser',),
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 10,
+    'DEFAULT_FILTER_BACKENDS': (
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ),
+    # Formato único para todos los errores (ver api/errores.py).
+    'EXCEPTION_HANDLER': 'api.errores.manejador_errores',
+    # Límite de peticiones: evita abusos y ataques de fuerza bruta al login.
+    'DEFAULT_THROTTLE_CLASSES': (
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': config('API_LIMITE_ANONIMO', default='30/min'),
+        'user': config('API_LIMITE_USUARIO', default='120/min'),
+        'login': config('API_LIMITE_LOGIN', default='5/min'),
+    },
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SIMPLE_JWT = {
+    # Access corto: si alguien roba un token, le sirve por poco tiempo.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=config('JWT_ACCESS_MINUTOS', default=15, cast=int)),
+    'REFRESH_TOKEN_LIFETIME': timedelta(hours=config('JWT_REFRESH_HORAS', default=24, cast=int)),
+    # Cada vez que se renueva, se entrega un refresh nuevo y el anterior
+    # queda en la lista negra (no se puede reutilizar).
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': True,
+    'ALGORITHM': 'HS256',
+    # Clave de firma propia, leída desde el .env (si no se define, usa SECRET_KEY).
+    'SIGNING_KEY': config('JWT_SIGNING_KEY', default=SECRET_KEY),
+    'AUTH_HEADER_TYPES': ('Bearer',),
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'API SGR La Serena',
+    'DESCRIPTION': (
+        'API RESTful del Sistema de Gestión de Resultados (SGR) de las delegaciones municipales de '
+        'La Serena — Evaluación Sumativa 4, Programación Back End (TI3041).\n\n'
+        '**Cómo probarla:** 1) Ejecuta `POST /api/token/` con tu usuario y contraseña. '
+        '2) Copia el valor de `access`. 3) Presiona **Authorize** y pégalo. '
+        '4) Ya puedes usar los endpoints protegidos.\n\n'
+        '**Perfiles:** el *Administrador* ve todos los campos; *Supervisor* y *Administrativo* '
+        '(perfil Usuario) no ven RUT, correos, teléfonos ni direcciones.'
+    ),
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SWAGGER_UI_DIST': 'SIDECAR',
+    'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
+    'COMPONENT_SPLIT_REQUEST': True,
+    'SCHEMA_PATH_PREFIX': r'/api/(v1/)?',
+    'SWAGGER_UI_SETTINGS': {
+        'persistAuthorization': True,
+        'displayRequestDuration': True,
+        'docExpansion': 'list',
+    },
+    'TAGS': [
+        {'name': 'indice', 'description': 'Punto de entrada público de la API.'},
+        {'name': 'token', 'description': 'Autenticación JWT (obtener, renovar, verificar e invalidar tokens).'},
+        {'name': 'funcionarios', 'description': 'Mantenedor 1: funcionarios municipales.'},
+        {'name': 'vecinos', 'description': 'Mantenedor 2: vecinos atendidos.'},
+        {'name': 'solicitudes', 'description': 'Transacción: solicitudes vecinales.'},
+        {'name': 'perfil', 'description': 'Datos del usuario autenticado.'},
+        {'name': 'delegaciones', 'description': 'Catálogo de solo lectura.'},
+        {'name': 'cargos', 'description': 'Catálogo de solo lectura.'},
+    ],
+}
+
+# Los errores inesperados de la API se registran en la consola del servidor
+# (al cliente solo se le entrega un mensaje genérico).
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'consola': {'class': 'logging.StreamHandler'}},
+    'loggers': {'api': {'handlers': ['consola'], 'level': 'WARNING'}},
+}
+
 
 
 # Password validation
