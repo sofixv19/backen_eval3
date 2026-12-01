@@ -10,6 +10,8 @@ Rutas de la API (todas comienzan con /api/).
     /api/token/logout/         invalidar (blacklist) un refresh token
     /api/v1/...                recursos protegidos
 """
+from importlib.util import find_spec
+
 from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
@@ -24,8 +26,26 @@ router.include_root_view = False
 router.register('funcionarios', views.FuncionarioViewSet, basename='funcionario')
 router.register('vecinos', views.VecinoViewSet, basename='vecino')
 router.register('solicitudes', views.SolicitudViewSet, basename='solicitud')
-router.register('delegaciones', views.DelegacionViewSet, basename='delegacion')
-router.register('cargos', views.CargoViewSet, basename='cargo')
+
+# --- API de Ignacio: Cargos, Metas y Seguimiento de actividad ----------------
+# Se activa sola cuando existe el archivo api/views_nacho.py.
+if find_spec('api.views_nacho'):
+    from . import views_nacho
+    router.register('cargos', views_nacho.CargoViewSet, basename='cargo')
+    router.register('metas', views_nacho.MetaViewSet, basename='meta')
+    router.register('seguimientos', views_nacho.SeguimientoViewSet, basename='seguimiento')
+else:
+    router.register('cargos', views.CargoViewSet, basename='cargo')
+
+# --- API de Elías: Delegaciones, Categorías y Registrar actividad ------------
+# Se activa sola cuando existe el archivo api/views_elias.py.
+if find_spec('api.views_elias'):
+    from . import views_elias
+    router.register('delegaciones', views_elias.DelegacionViewSet, basename='delegacion')
+    router.register('categorias', views_elias.CategoriaViewSet, basename='categoria')
+    router.register('actividades', views_elias.ActividadViewSet, basename='actividad')
+else:
+    router.register('delegaciones', views.DelegacionViewSet, basename='delegacion')
 
 urlpatterns = [
     path('', views.indice, name='indice'),
