@@ -7,8 +7,10 @@ Recursos expuestos (todos bajo /api/v1/ y protegidos con JWT):
 - vecinos/        Mantenedor 2  -> GET, POST, PUT, PATCH, DELETE
 - solicitudes/    Transacción   -> GET, POST, PUT, PATCH, DELETE + POST cerrar/
                   (relaciona Vecino + Delegación + Funcionario)
-- delegaciones/, cargos/        -> catálogos de solo lectura (para saber qué
-                                   ID enviar al registrar)
+- delegaciones/                  -> mantenedor (otros perfiles ven solo el catálogo)
+- categorias/                    -> mantenedor de categorías
+- actividades/                   -> transacción Registrar actividad
+- cargos/                        -> catálogo de solo lectura
 - perfil/                       -> datos y permisos del usuario del token
 
 Control de acceso en tres capas:
@@ -373,7 +375,7 @@ def mi_perfil(request):
         'perfil': nombre_perfil(usuario),
         'nivel_acceso': nivel_acceso(usuario),
         'permisos': sorted(p for p in usuario.get_all_permissions()
-                           if p.split('.')[0] in ('funcionarios', 'atencion')),
+                           if p.split('.')[0] in ('funcionarios', 'atencion', 'delegaciones', 'gestion')),
     }
     return Response(PerfilSerializer(datos).data)
 
@@ -403,5 +405,7 @@ def indice(request):
             'solicitudes': url('api:solicitud-list'),
             'delegaciones': url('api:delegacion-list'),
             'cargos': url('api:cargo-list'),
+            'categorias': url('api:categoria-list'),
+            'actividades': url('api:actividad-list'),
         },
     })

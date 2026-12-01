@@ -238,8 +238,10 @@ SPECTACULAR_SETTINGS = {
         {'name': 'vecinos', 'description': 'Mantenedor 2: vecinos atendidos.'},
         {'name': 'solicitudes', 'description': 'Transacción: solicitudes vecinales.'},
         {'name': 'perfil', 'description': 'Datos del usuario autenticado.'},
-        {'name': 'delegaciones', 'description': 'Catálogo de solo lectura.'},
+        {'name': 'delegaciones', 'description': 'Mantenedor de delegaciones y catálogo de referencia.'},
         {'name': 'cargos', 'description': 'Catálogo de solo lectura.'},
+        {'name': 'categorias', 'description': 'Mantenedor de categorías.'},
+        {'name': 'actividades', 'description': 'Transacción Registrar actividad.'},
     ],
 }
 

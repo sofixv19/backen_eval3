@@ -17,6 +17,8 @@ Las validaciones reutilizan las mismas reglas de los formularios web de la
 Evaluación 3 (RUT chileno con dígito verificador, largos mínimos, que el
 funcionario pertenezca a la delegación de la solicitud, etc.).
 """
+from typing import Optional
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
@@ -25,6 +27,7 @@ from cargos.models import CargoFuncion
 from delegaciones.models import Delegacion
 from funcionarios.models import Funcionario
 from funcionarios.rut import validar_rut
+from gestion.models import Actividad, Categoria
 
 CAMPOS_SENSIBLES_FUNCIONARIO = ('rut', 'email', 'telefono')
 CAMPOS_SENSIBLES_VECINO = ('rut', 'email', 'telefono', 'direccion')
@@ -69,10 +72,52 @@ class DelegacionResumenSerializer(serializers.ModelSerializer):
         fields = ['id', 'nombre', 'territorio']
 
 
+class DelegacionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Delegacion
+        fields = ['id', 'nombre', 'slug', 'encargado', 'direccion', 'telefono',
+                  'email', 'territorio', 'enfoque']
+        read_only_fields = ['slug']
+
+
 class CargoResumenSerializer(serializers.ModelSerializer):
     class Meta:
         model = CargoFuncion
         fields = ['id', 'nombre_cargo', 'vigente']
+
+
+class CategoriaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Categoria
+        fields = ['id', 'nombre', 'descripcion']
+
+
+class ActividadSerializer(serializers.ModelSerializer):
+    delegacion_nombre = serializers.CharField(source='delegacion.nombre', read_only=True)
+    categoria_nombre = serializers.CharField(source='categoria.nombre', read_only=True)
+    foto_evidencia = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Actividad
+        fields = ['id', 'codigo', 'fecha', 'delegacion', 'delegacion_nombre',
+                  'categoria', 'categoria_nombre', 'descripcion', 'funcionario',
+                  'estado', 'foto_evidencia']
+        extra_kwargs = {'codigo': {'validators': []}}
+
+    def validate_codigo(self, valor):
+        codigo = valor.strip().upper()
+        repetido = Actividad.objects.filter(codigo__iexact=codigo)
+        if self.instance is not None:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise serializers.ValidationError('Ya existe una actividad con ese código.')
+        return codigo
+
+    def get_foto_evidencia(self, actividad) -> Optional[str]:
+        if not actividad.foto_evidencia:
+            return None
+        request = self.context.get('request')
+        return request.build_absolute_uri(actividad.foto_evidencia.url) if request else actividad.foto_evidencia.url
 
 
 # ---------------------------------------------------------------------------
