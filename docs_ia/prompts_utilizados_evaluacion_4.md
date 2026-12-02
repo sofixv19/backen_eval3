@@ -79,3 +79,35 @@ pruebas se detectó que un RUT de ejemplo de la documentación tenía el dígito
 verificador incorrecto y que, con `DEBUG=True`, una ruta inexistente de la API
 devolvía la página HTML de Django; ambos se corrigieron (ejemplos con RUT válido
 y ruta "atrapa-todo" que responde 404 en JSON).
+
+## 6. Sección Elías — Delegaciones, Categorías y Registrar actividad
+
+Herramienta utilizada: **GitHub Copilot**.
+
+**Prompts utilizados (resumen fiel):**
+
+- Se indicó que la API existente era la de Sofía, y se asignó a Elías
+  **Delegaciones** y **Categorías** junto con la transacción **Registrar
+  actividad**.
+- Se confirmó que solo debía implementarse la parte de Elías.
+- Se pidió agregar esta documentación como una sección por integrante en el
+  documento compartido de la Evaluación 4 y describir la integración por
+  GitHub en `main` (no desde la etiqueta `eval3` ni copiando código
+  manualmente en EC2). Después de integrar, el usuario ejecutará `git pull` y
+  reiniciará el servidor de la instancia existente.
+
+**Respuesta obtenida / decisiones aplicadas:** se acordó limitar esta sección
+al trabajo de Elías, conservar las APIs ya integradas y seguir los patrones de
+DRF, JWT, permisos por perfil, validación y Swagger/OpenAPI definidos para la
+Evaluación 4. La documentación se agrega aquí como una sección por integrante
+para evitar archivos duplicados con el mismo propósito.
+
+**Aplicación:** se exponen las rutas `/api/v1/delegaciones/`,
+`/api/v1/categorias/` y `/api/v1/actividades/`. Delegaciones conserva una
+respuesta de catálogo sin datos de contacto para perfiles no administradores;
+la transacción relaciona la delegación y categoría seleccionadas y normaliza
+el código de actividad. Se verificó con `python manage.py test api` (3 pruebas
+aprobadas), `python manage.py check` y `python manage.py spectacular
+--validate` (sin errores ni advertencias). La sincronización con EC2 se hará
+después de integrar los cambios en `main`; no se ejecutaron comandos en el
+servidor.

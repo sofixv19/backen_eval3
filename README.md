@@ -34,8 +34,11 @@ aplicación web de la Evaluación 3 sigue funcionando igual.
 | `/api/v1/funcionarios/` | **Mantenedor 1** — GET, POST, PUT, PATCH, DELETE |
 | `/api/v1/vecinos/` | **Mantenedor 2** — GET, POST, PUT, PATCH, DELETE |
 | `/api/v1/solicitudes/` | **Transacción** (Vecino + Delegación + Funcionario) — GET, POST, PUT, PATCH, DELETE y `POST {id}/cerrar/` |
+| `/api/v1/delegaciones/` | **Mantenedor** — GET, POST, PUT, PATCH, DELETE (otros perfiles ven solo el catálogo público) |
+| `/api/v1/categorias/` | **Mantenedor** — GET, POST, PUT, PATCH, DELETE |
+| `/api/v1/actividades/` | **Transacción Registrar actividad** (Delegación + Categoría) — GET, POST, PUT, PATCH, DELETE |
 | `/api/v1/perfil/` | Usuario del token, su perfil y nivel de acceso |
-| `/api/v1/delegaciones/`, `/api/v1/cargos/` | Catálogos de solo lectura |
+| `/api/v1/cargos/` | Catálogo de solo lectura |
 
 **Seguridad:**
 
