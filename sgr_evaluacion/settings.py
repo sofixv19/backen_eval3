@@ -225,6 +225,11 @@ SPECTACULAR_SETTINGS = {
     'SWAGGER_UI_DIST': 'SIDECAR',
     'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
     'COMPONENT_SPLIT_REQUEST': True,
+    # Nombres claros para las listas de opciones "estado" de distintos modelos.
+    'ENUM_NAME_OVERRIDES': {
+        'EstadoSolicitudEnum': 'atencion.models.SolicitudVecinal.Estado',
+        'EstadoActividadEnum': 'gestion.models.Actividad.Estado',
+    },
     'SCHEMA_PATH_PREFIX': r'/api/(v1/)?',
     'SWAGGER_UI_SETTINGS': {
         'persistAuthorization': True,
@@ -234,14 +239,19 @@ SPECTACULAR_SETTINGS = {
     'TAGS': [
         {'name': 'indice', 'description': 'Punto de entrada público de la API.'},
         {'name': 'token', 'description': 'Autenticación JWT (obtener, renovar, verificar e invalidar tokens).'},
-        {'name': 'funcionarios', 'description': 'Mantenedor 1: funcionarios municipales.'},
-        {'name': 'vecinos', 'description': 'Mantenedor 2: vecinos atendidos.'},
-        {'name': 'solicitudes', 'description': 'Transacción: solicitudes vecinales.'},
         {'name': 'perfil', 'description': 'Datos del usuario autenticado.'},
-        {'name': 'delegaciones', 'description': 'Mantenedor de delegaciones y catálogo de referencia.'},
-        {'name': 'cargos', 'description': 'Catálogo de solo lectura.'},
-        {'name': 'categorias', 'description': 'Mantenedor de categorías.'},
-        {'name': 'actividades', 'description': 'Transacción Registrar actividad.'},
+        # API de Sofía
+        {'name': 'funcionarios', 'description': 'Sofía · Mantenedor: funcionarios municipales.'},
+        {'name': 'vecinos', 'description': 'Sofía · Mantenedor: vecinos atendidos.'},
+        {'name': 'solicitudes', 'description': 'Sofía · Transacción: solicitudes vecinales.'},
+        # API de Ignacio
+        {'name': 'cargos', 'description': 'Ignacio · Mantenedor: cargos municipales.'},
+        {'name': 'metas', 'description': 'Ignacio · Mantenedor: metas institucionales por cargo.'},
+        {'name': 'seguimientos', 'description': 'Ignacio · Transacción: seguimiento de actividades.'},
+        # API de Elías
+        {'name': 'delegaciones', 'description': 'Elías · Mantenedor: delegaciones municipales.'},
+        {'name': 'categorias', 'description': 'Elías · Mantenedor: categorías de actividad.'},
+        {'name': 'actividades', 'description': 'Elías · Transacción: registrar actividad.'},
     ],
 }
 
